@@ -2,7 +2,8 @@
 Generates fig_m4_architecture.png for the M4 report.
 Arial font, larger text, clean orthogonal arrows, no .py file names.
 All arrows use visible colours — no grey.
-No overlapping boxes.
+No overlapping boxes. C1→LLM arrow routed above the API box.
+Control 2 zone given full breathing room.
 """
 import matplotlib
 matplotlib.use("Agg")
@@ -13,7 +14,7 @@ from matplotlib.patches import FancyBboxPatch
 plt.rcParams["font.family"] = "Arial"
 plt.rcParams["font.sans-serif"] = ["Arial", "Helvetica", "DejaVu Sans"]
 
-W, H = 18, 12
+W, H = 18, 13
 fig, ax = plt.subplots(figsize=(W, H))
 ax.set_xlim(0, W)
 ax.set_ylim(0, H)
@@ -32,7 +33,7 @@ C_REVIEW  = "#78909C"
 C_C2_EC   = "#2E7D32"
 C_SQLITE  = "#F57F17"
 C_UI      = "#AD1457"
-C_DATA    = "#455A64"   # dark slate — data-flow arrows (replaces grey)
+C_DATA    = "#455A64"   # dark slate — data-flow arrows
 WHITE     = "white"
 
 
@@ -106,9 +107,23 @@ ax.text(W / 2, H - 0.28,
         ha="center", va="top", fontsize=14, fontweight="bold", color="#1a1a1a")
 
 # ══════════════════════════════════════════════════════════════════════════════
-# ROW 1  UNTRUSTED INPUTS  y=9.9
+# ROW POSITIONS  (generous spacing so no zone overlaps)
+# R1=11.0  R2=8.6  R3=6.3  R4=4.4  R5=2.2
+# Vertical gaps between box edges:
+#   R1 bottom → R2 top  ≈ 0.75
+#   R2 bottom → R3 top  ≈ 0.70
+#   R3 bottom → R4 top  ≈ 0.60
+#   R4 bottom → R5 top  ≈ 0.60
 # ══════════════════════════════════════════════════════════════════════════════
-R1 = 9.9
+R1 = 11.0
+R2 = 8.6
+R3 = 6.3
+R4 = 4.4
+R5 = 2.2
+
+# ══════════════════════════════════════════════════════════════════════════════
+# ROW 1  UNTRUSTED INPUTS
+# ══════════════════════════════════════════════════════════════════════════════
 zone_rect(ax, cx=7.3, cy=R1, w=13.2, h=1.6,
           label="Untrusted Input Boundary",
           fc=C_INPUT_Z, ec=C_INPUT, lw=2.2, alpha=0.38)
@@ -121,14 +136,10 @@ rbox(ax, 15.9, R1, 3.0, 1.2, "Reviewer Decision",     "approve / reject / escala
 
 # ══════════════════════════════════════════════════════════════════════════════
 # ROW 2  CLAUDE LLM | ANTHROPIC API | CONTROL 1 ZONE
-# y = 7.6
-# Layout (left → right, no overlap):
-#   LLM:       cx=2.8, w=4.2  → x ∈ [0.7, 4.9]
-#   API:       cx=6.6, w=2.6  → x ∈ [5.3, 7.9]   gap from LLM: 0.4
-#   C1 zone:   cx=13.2, w=9.0 → x ∈ [8.7, 17.7]  gap from API: 0.8
+# LLM:      cx=2.8, w=4.2  → x ∈ [0.7, 4.9]
+# API:      cx=6.6, w=2.6  → x ∈ [5.3, 7.9]   (gap from LLM: 0.4)
+# C1 zone:  cx=13.2, w=9.0 → x ∈ [8.7, 17.7]  (gap from API: 0.8)
 # ══════════════════════════════════════════════════════════════════════════════
-R2 = 7.6
-
 zone_rect(ax, cx=13.2, cy=R2, w=9.0, h=2.1,
           label="Control 1: Injection Sanitizer",
           fc="#E3F2FD", ec=C_C1_EC, lw=2.2, alpha=0.48)
@@ -153,14 +164,10 @@ harrow(ax, x0=5.3, y=R2 - 0.25, x1=4.9, c=C_API_BOX, lw=1.6, lbl="response")
 
 # ══════════════════════════════════════════════════════════════════════════════
 # ROW 3  CONTROL 3 | CONFIDENCE GATE | HUMAN REVIEW QUEUE
-# y = 5.4
-# Layout:
-#   C3 zone:  cx=2.5, w=4.4  → x ∈ [0.3, 4.7]
-#   Gate:     cx=8.0, w=3.4  → x ∈ [6.3, 9.7]   gap: 1.6
-#   Review:   cx=13.8, w=3.8 → x ∈ [11.9, 15.7] gap: 2.2
+# C3 zone:  cx=2.5, w=4.4  → x ∈ [0.3, 4.7]
+# Gate:     cx=8.0, w=3.4  → x ∈ [6.3, 9.7]   (gap: 1.6)
+# Review:   cx=13.8, w=3.8 → x ∈ [11.9, 15.7] (gap: 2.2)
 # ══════════════════════════════════════════════════════════════════════════════
-R3 = 5.4
-
 zone_rect(ax, cx=2.5, cy=R3, w=4.4, h=2.0,
           label="Control 3: Output Validation",
           fc="#F3E5F5", ec=C_C3_EC, lw=2.2, alpha=0.48)
@@ -176,13 +183,15 @@ rbox(ax, 13.8, R3, 3.8, 1.5, "Human Review Queue",
      "review_queue in SQLite", C_REVIEW, "#455A64", fontsize=11, subfontsize=9.5)
 
 # ══════════════════════════════════════════════════════════════════════════════
-# ROW 4  CONTROL 2 PII MASKING  y=3.6
+# ROW 4  CONTROL 2 PII MASKING — full width, well-spaced
+# Top edge: R4+0.65 = 5.05  Bottom edge: R4-0.65 = 3.75
+# R3 bottom: R3-0.75 = 5.55  → gap above C2: 0.50 ✓
+# R5 top:    R5+1.2  = 3.40  → gap below C2: 0.35 ✓
 # ══════════════════════════════════════════════════════════════════════════════
-R4 = 3.6
-zone_rect(ax, cx=9.0, cy=R4, w=17.6, h=1.2,
+zone_rect(ax, cx=9.0, cy=R4, w=17.6, h=1.3,
           label="Control 2: PII Masking \u2014 mask_pii_for_log() applied inside log_event()",
           fc="#E8F5E9", ec=C_C2_EC, lw=2.2, alpha=0.48)
-ax.text(9.0, R4 - 0.07,
+ax.text(9.0, R4 - 0.1,
         "phone: (706) 555-1234  \u2192  ***-1234          "
         "email: info@acme.com  \u2192  ***@acme.com          "
         "name: John S  \u2192  J***",
@@ -191,12 +200,9 @@ ax.text(9.0, R4 - 0.07,
 
 # ══════════════════════════════════════════════════════════════════════════════
 # ROW 5  SQLITE | STREAMLIT UI
-# y = 1.8
-# Layout:
-#   SQLite: cx=4.5, w=6.6 → x ∈ [1.2, 7.8]
-#   UI:     cx=13.8, w=6.4 → x ∈ [10.6, 17.0]  gap: 2.8
+# SQLite: cx=4.5, w=6.6 → x ∈ [1.2, 7.8]
+# UI:     cx=13.8, w=6.4 → x ∈ [10.6, 17.0]  gap: 2.8
 # ══════════════════════════════════════════════════════════════════════════════
-R5 = 1.8
 rbox(ax, 4.5, R5, 6.6, 2.4, "enrichment.db  (SQLite)",
      "accounts \u00b7 run_log \u00b7 review_queue\npending_events\nSENSITIVE DATA STORE",
      C_SQLITE, "#E65100", fontsize=11, subfontsize=9.5)
@@ -206,50 +212,61 @@ rbox(ax, 13.8, R5, 6.4, 2.4, "Streamlit UI / CLI",
      C_UI, "#880E4F", fontsize=11, subfontsize=9.5)
 
 # ══════════════════════════════════════════════════════════════════════════════
-# ARROWS  — all use named colours, no grey
+# ARROWS
 # ══════════════════════════════════════════════════════════════════════════════
 
 # ── Row 1 → Row 2 ────────────────────────────────────────────────────────────
 # Website Page Fetch → Control 1 (stage 4 scraped HTML)
 varrow(ax, x=9.5, y0=R1 - 0.6, y1=R2 + 1.05, c=C_C1_EC, lw=1.8, lbl="scraped HTML")
 
-# GA SOS Scrape → LLM
+# GA SOS → LLM
 L_vh(ax, x0=4.1, y0=R1 - 0.6, x1=2.3, y1=R2 + 0.85, c=C_DATA, lw=1.5, lbl="SOS data")
 
-# DuckDuckGo → LLM (merge into same x as above to keep it clean)
-L_vh(ax, x0=6.8, y0=R1 - 0.6, x1=3.1, y1=R2 + 0.85, c=C_DATA, lw=1.5)
+# DuckDuckGo → LLM
+L_vh(ax, x0=6.8, y0=R1 - 0.6, x1=3.2, y1=R2 + 0.85, c=C_DATA, lw=1.5)
 
-# xlsx / User Input → LLM (straight down)
+# xlsx → LLM
 varrow(ax, x=1.4, y0=R1 - 0.6, y1=R2 + 0.85, c=C_DATA, lw=1.5, lbl="account seed")
 
-# Control 1 → LLM (sanitized + wrapped)
-harrow(ax, x0=8.7, y=R2, x1=4.9, c=C_C1_EC, lw=1.8, lbl="sanitized + wrapped")
+# ── Control 1 → LLM: route ABOVE the Anthropic API box ──────────────────────
+# API box top: R2 + 1.4/2 = 8.6 + 0.7 = 9.3
+# LLM  box top: R2 + 1.7/2 = 8.6 + 0.85 = 9.45
+# Route the elbow at R2 + 1.1 = 9.7 — clearly above both
+_ELBOW = R2 + 1.1
+ax.plot([8.7, 8.7], [R2, _ELBOW],   color=C_C1_EC, lw=1.8, zorder=5)  # up
+ax.plot([8.7, 4.9], [_ELBOW, _ELBOW], color=C_C1_EC, lw=1.8, zorder=5)  # left
+ax.annotate("", xy=(4.9, R2 + 0.5), xytext=(4.9, _ELBOW),
+            arrowprops=dict(arrowstyle="-|>", color=C_C1_EC, lw=1.8), zorder=5)
+ax.text(6.8, _ELBOW + 0.13, "sanitized + wrapped", ha="center", va="bottom",
+        fontsize=8, color=C_C1_EC, zorder=6,
+        bbox=dict(fc="white", ec="none", pad=0.5))
 
 # ── Row 2 → Row 3 ────────────────────────────────────────────────────────────
 # LLM → Control 3 (extracted fields)
 varrow(ax, x=2.8, y0=R2 - 0.85, y1=R3 + 1.0, c=C_C3_EC, lw=1.8, lbl="extracted fields")
 
-# Control 3 → Confidence Gate (valid fields only)
+# Control 3 → Confidence Gate
 harrow(ax, x0=4.7, y=R3, x1=6.3, c=C_C3_EC, lw=1.8, lbl="valid fields only")
 
-# ── Row 3 routing ────────────────────────────────────────────────────────────
-# Gate → Human Review Queue (< 0.80)
+# ── Row 3 routing ─────────────────────────────────────────────────────────────
+# Gate → Human Review Queue
 harrow(ax, x0=9.7, y=R3, x1=11.9, c=C_REVIEW, lw=1.6, lbl="< 0.80 \u2192 review")
 
-# Reviewer Decision (row 1) → Human Review Queue (row 3)
+# Reviewer Decision → Human Review Queue
 L_vh(ax, x0=15.9, y0=R1 - 0.6, x1=13.8, y1=R3 + 0.75, c=C_DATA, lw=1.5, lbl="decision")
 
-# ── Row 3 → Row 4 → Row 5 ────────────────────────────────────────────────────
-# Gate → PII Masking (≥ 0.80 auto-apply)
-varrow(ax, x=8.0, y0=R3 - 0.75, y1=R4 + 0.6, c=C_C2_EC, lw=1.8, lbl="\u2265 0.80 auto-apply")
+# ── Row 3 → Row 4 → Row 5 (auto-apply path) ──────────────────────────────────
+# Gate → PII Masking zone
+varrow(ax, x=8.0, y0=R3 - 0.75, y1=R4 + 0.65, c=C_C2_EC, lw=1.8, lbl="\u2265 0.80 auto-apply")
 
 # PII Masking → SQLite (masked log events)
-varrow(ax, x=5.0, y0=R4 - 0.6, y1=R5 + 1.2, c=C_SQLITE, lw=1.6, lbl="masked log events")
+varrow(ax, x=5.0, y0=R4 - 0.65, y1=R5 + 1.2, c=C_SQLITE, lw=1.6, lbl="masked log events")
 
 # Human Review Queue → PII Masking (approved writes)
-L_hv(ax, x0=13.8, y0=R3 - 0.75, x1=10.5, y1=R4 + 0.6, c=C_C2_EC, lw=1.5, lbl="approved writes")
+L_hv(ax, x0=13.8, y0=R3 - 0.75, x1=10.5, y1=R4 + 0.65, c=C_C2_EC, lw=1.5, lbl="approved writes")
+
 # PII Masking → SQLite (approved path)
-L_hv(ax, x0=10.5, y0=R4 - 0.6, x1=4.5, y1=R5 + 1.2, c=C_SQLITE, lw=1.4)
+L_hv(ax, x0=10.5, y0=R4 - 0.65, x1=4.5, y1=R5 + 1.2, c=C_SQLITE, lw=1.4)
 
 # ── Row 5: SQLite ↔ Streamlit UI ─────────────────────────────────────────────
 harrow(ax, x0=7.8, y=R5 + 0.4, x1=10.6, c=C_UI,     lw=1.6, lbl="read accounts / queue")
