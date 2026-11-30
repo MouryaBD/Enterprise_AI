@@ -459,7 +459,7 @@ make_table(
          "Risk table, three-control architecture, governance framework, regulation analysis, and readiness assessment.",
          "All three security controls. Stage 4 integration and confidence gate validation. Audit log wrapper. XML wrapping in LLM client.",
          "28 test cases across Controls 1, 2, and 3. All tests authored and run by the student.",
-         "This report and updated architecture diagram. Repository: github.com/MouryaBD/Enterprise_AI, branch dev."],
+         "This report and updated architecture diagram. Repository: github.com/MouryaBD/Enterprise_AI."],
     ],
     [1.1, 1.5, 1.6, 1.4, 1.7]
 )
@@ -470,7 +470,7 @@ p = doc.add_paragraph()
 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
 r = p.add_run(
     "Mourya Bekkanur Dinesh   |   Enterprise AI, Fall 2026   |   "
-    "github.com/MouryaBD/Enterprise_AI (branch: dev)"
+    "github.com/MouryaBD/Enterprise_AI"
 )
 set_font(r, size=8, color=RGBColor(85, 85, 85))
 

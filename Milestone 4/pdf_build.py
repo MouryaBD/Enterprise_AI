@@ -314,14 +314,14 @@ story += [tbl([
      tc("Risk table, three-control architecture, governance framework, regulation analysis, and readiness assessment."),
      tc("security.py with all three controls. pipeline.py Stage 4 integration and confidence gate validation. db.py log_event wrapper. claude_client.py XML wrapping."),
      tc("test_controls.py with 28 test cases across Controls 1, 2, and 3. All tests authored and run by the student."),
-     tc("This report and updated architecture diagram. Repository: github.com/MouryaBD/Enterprise_AI, branch dev.")],
+     tc("This report and updated architecture diagram. Repository: github.com/MouryaBD/Enterprise_AI.")],
 ], [1.1*inch, 1.5*inch, 1.6*inch, 1.35*inch, 1.7*inch]), sp(4)]
 
 story += [
     hr(),
     Paragraph(
         "Mourya Bekkanur Dinesh   |   Enterprise AI, Fall 2026   |   "
-        "github.com/MouryaBD/Enterprise_AI (branch: dev)",
+        "github.com/MouryaBD/Enterprise_AI",
         SM)
 ]
 
