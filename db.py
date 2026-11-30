@@ -286,6 +286,10 @@ def update_state(run_id: str, state: str):
 
 def log_event(run_id: str, event: str, detail: dict = None):
     now = _now_iso()
+    # ── Control 2: mask PII before writing to audit log ──
+    if detail is not None:
+        from security import mask_pii_for_log
+        detail = mask_pii_for_log(detail)
     detail_json = json.dumps(detail) if detail is not None else None
     conn = _get_conn()
     c = conn.cursor()

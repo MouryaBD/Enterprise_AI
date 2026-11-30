@@ -150,6 +150,13 @@ def run_pipeline(account_id: str, run_id: str, start_stage: int = 1):
                 # Total cap
                 evidence_text = evidence_text[:16000]
 
+                # ── Control 1: sanitize scraped content before passing to LLM ──
+                from security import sanitize_web_content
+                evidence_text, injection_blocked = sanitize_web_content(evidence_text)
+                if injection_blocked:
+                    db.log_event(run_id, "security_injection_blocked",
+                                 {"stage": 4, "url": accepted_url})
+
             db.update_stage(run_id, 4)
             db.log_event(run_id, "stage_complete", {"stage": 4})
 
@@ -252,6 +259,7 @@ def run_pipeline(account_id: str, run_id: str, start_stage: int = 1):
                 db.log_event(run_id, "auto_applied", {"field": field, "source": "sos_locked"})
 
         # Process all other fields
+        from security import validate_extracted_value
         queued_any = False
         for field, data in field_results.items():
             if field in config.LEGAL_FIELDS:
@@ -262,6 +270,13 @@ def run_pipeline(account_id: str, run_id: str, start_stage: int = 1):
             confidence = data.get("confidence", 0)
             source = data.get("source", "unknown")
             evidence_quote = data.get("evidence_quote", "")
+
+            # ── Control 3: validate field format before writing ──
+            is_valid, reason = validate_extracted_value(field, str(value))
+            if not is_valid:
+                db.log_event(run_id, "security_validation_rejected",
+                             {"field": field, "reason": reason})
+                continue   # skip writing invalid value entirely
 
             if confidence >= config.CONFIDENCE_THRESHOLD:
                 db.write_field(account_id, field, value)
