@@ -96,9 +96,24 @@ def create_db():
             expires_at       TEXT NOT NULL,
             status           TEXT DEFAULT 'pending',
             reviewer_id      TEXT,
-            decided_at       TEXT
+            decided_at       TEXT,
+            escalation_note  TEXT,
+            senior_decision  TEXT,
+            senior_reviewer  TEXT,
+            senior_decided_at TEXT
         )
     """)
+    # Migrate: add columns if they don't exist yet (for existing DBs)
+    for col, definition in [
+        ("escalation_note",   "TEXT"),
+        ("senior_decision",   "TEXT"),
+        ("senior_reviewer",   "TEXT"),
+        ("senior_decided_at", "TEXT"),
+    ]:
+        try:
+            c.execute(f"ALTER TABLE review_queue ADD COLUMN {col} {definition}")
+        except Exception:
+            pass
 
     c.execute("""
         CREATE TABLE IF NOT EXISTS ui_sessions (
@@ -387,13 +402,42 @@ def get_all_reviews_for_run(run_id: str) -> list:
     return [dict(r) for r in rows]
 
 
-def update_review_decision(review_id: int, status: str, reviewer_id: str):
+def update_review_decision(review_id: int, status: str, reviewer_id: str,
+                           escalation_note: str = None):
+    now = _now_iso()
+    conn = _get_conn()
+    c = conn.cursor()
+    if escalation_note is not None:
+        c.execute(
+            "UPDATE review_queue SET status=?, reviewer_id=?, decided_at=?, escalation_note=? WHERE id=?",
+            (status, reviewer_id, now, escalation_note, review_id)
+        )
+    else:
+        c.execute(
+            "UPDATE review_queue SET status=?, reviewer_id=?, decided_at=? WHERE id=?",
+            (status, reviewer_id, now, review_id)
+        )
+    conn.commit()
+    conn.close()
+
+
+def get_escalated_reviews() -> list:
+    conn = _get_conn()
+    c = conn.cursor()
+    rows = c.execute(
+        "SELECT * FROM review_queue WHERE status='escalated' AND senior_decision IS NULL ORDER BY decided_at ASC"
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def resolve_escalation(review_id: int, senior_decision: str, senior_reviewer: str):
     now = _now_iso()
     conn = _get_conn()
     c = conn.cursor()
     c.execute(
-        "UPDATE review_queue SET status=?, reviewer_id=?, decided_at=? WHERE id=?",
-        (status, reviewer_id, now, review_id)
+        "UPDATE review_queue SET senior_decision=?, senior_reviewer=?, senior_decided_at=? WHERE id=?",
+        (senior_decision, senior_reviewer, now, review_id)
     )
     conn.commit()
     conn.close()

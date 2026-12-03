@@ -987,9 +987,110 @@ elif page == "Review Queue":
                     ar = db.get_all_reviews_for_run(r["run_id"])
                     db.update_state(r["run_id"],"approved" if any(x["status"]=="approved" for x in ar) else "rejected")
                 st.rerun()
+            # Escalate — requires a reason before submitting
             if b3.button("Escalate", key=f"e_{r['id']}", use_container_width=True):
-                db.update_review_decision(r["id"],"escalated",reviewer_id)
-                db.update_state(r["run_id"],"escalated")
+                st.session_state[f"esc_open_{r['id']}"] = True
+
+            if st.session_state.get(f"esc_open_{r['id']}"):
+                st.markdown(
+                    f'<div style="background:{T["surface2"]};border:1px solid {T["yellow"]};'
+                    f'border-left:3px solid {T["yellow"]};border-radius:6px;padding:10px 14px;'
+                    f'margin:8px 0;font-size:0.82rem;font-weight:600;color:{T["yellow"]}">',
+                    unsafe_allow_html=True
+                )
+                note = st.text_area(
+                    "Reason for escalation (required — this will be visible to the senior reviewer)",
+                    key=f"esc_note_{r['id']}",
+                    placeholder="e.g. Proposed phone number doesn't match the business address area code. Needs senior verification.",
+                    height=90
+                )
+                st.markdown('</div>', unsafe_allow_html=True)
+                ec1, ec2 = st.columns(2)
+                if ec1.button("Confirm Escalation", key=f"ec_{r['id']}", type="primary", use_container_width=True):
+                    if not note.strip():
+                        st.error("Please enter a reason before escalating.")
+                    else:
+                        db.update_review_decision(r["id"], "escalated", reviewer_id,
+                                                  escalation_note=note.strip())
+                        db.update_state(r["run_id"], "escalated")
+                        db.log_event(r["run_id"], "escalated",
+                                     {"field": r["field_name"], "note": note.strip()[:80]})
+                        st.session_state.pop(f"esc_open_{r['id']}", None)
+                        st.rerun()
+                if ec2.button("Cancel", key=f"ecc_{r['id']}", use_container_width=True):
+                    st.session_state.pop(f"esc_open_{r['id']}", None)
+                    st.rerun()
+
+
+# ── Escalated items — senior review ──────────────────────────────────────
+escalated = db.get_escalated_reviews()
+if escalated:
+    st.markdown(f'<div style="height:18px"></div>', unsafe_allow_html=True)
+    st.markdown(
+        f'<div style="font-size:0.7rem;font-weight:700;letter-spacing:1.5px;'
+        f'text-transform:uppercase;color:{T["yellow"]};margin-bottom:8px">'
+        f'Escalated — Awaiting Senior Review ({len(escalated)})</div>',
+        unsafe_allow_html=True
+    )
+    for r in escalated:
+        acc = db.get_account(r["account_id"])
+        biz = (acc.get("business_name","") if acc else "") or r["account_id"]
+        cp  = r["confidence_score"] * 100
+        with st.expander(
+            f"ESCALATED · {r['field_name'].upper()}  ·  {biz}  ·  {cp:.0f}% confidence",
+            expanded=True
+        ):
+            st.markdown(
+                f'<div style="background:{T["surface2"]};border:1px solid {T["yellow"]};'
+                f'border-left:3px solid {T["yellow"]};border-radius:6px;'
+                f'padding:10px 14px;margin-bottom:12px;font-size:0.82rem">'
+                f'<div style="font-size:0.62rem;font-weight:700;text-transform:uppercase;'
+                f'letter-spacing:0.5px;color:{T["yellow"]};margin-bottom:4px">Analyst\'s Reason for Escalation</div>'
+                f'<div style="color:{T["text1"]}">{r.get("escalation_note") or "No reason provided."}</div>'
+                f'</div>',
+                unsafe_allow_html=True
+            )
+            c1, c2 = st.columns(2, gap="large")
+            with c1:
+                st.markdown(
+                    field_block(T, "Field",          r["field_name"])     +
+                    field_block(T, "Proposed Value", r["proposed_value"]) +
+                    field_block(T, "Source",         r["source"]),
+                    unsafe_allow_html=True
+                )
+            with c2:
+                st.markdown(
+                    field_block(T, "Confidence", f"{cp:.0f}%") +
+                    field_block(T, "Escalated by", r.get("reviewer_id","—")) +
+                    field_block(T, "Escalated at", _fmt_ts(r.get("decided_at",""))),
+                    unsafe_allow_html=True
+                )
+            st.markdown(
+                f'<div style="background:{T["surface2"]};border:1px solid {T["border"]};'
+                f'border-left:2px solid {T["accent"]};border-radius:6px;padding:10px 14px;'
+                f'margin:8px 0;font-size:0.82rem;color:{T["text3"]}">'
+                f'<div style="font-size:0.62rem;font-weight:600;text-transform:uppercase;'
+                f'letter-spacing:0.5px;color:{T["text4"]};margin-bottom:4px">Evidence</div>'
+                f'"{r["evidence_excerpt"]}"</div>',
+                unsafe_allow_html=True
+            )
+            st.markdown(
+                f'<div style="font-size:0.75rem;color:{T["text4"]};margin:4px 0 8px">'
+                f'As senior reviewer you can override and write the value, or permanently reject it.</div>',
+                unsafe_allow_html=True
+            )
+            sb1, sb2 = st.columns(2)
+            if sb1.button("Override — Approve & Write", key=f"sa_{r['id']}", type="primary", use_container_width=True):
+                db.write_field(r["account_id"], r["field_name"], r["proposed_value"])
+                db.resolve_escalation(r["id"], "approved", reviewer_id)
+                db.log_event(r["run_id"], "approved",
+                             {"field": r["field_name"], "reviewer": reviewer_id, "via": "senior_override"})
+                db.update_state(r["run_id"], "approved")
+                st.rerun()
+            if sb2.button("Override — Reject Permanently", key=f"sr_{r['id']}", use_container_width=True):
+                db.resolve_escalation(r["id"], "rejected", reviewer_id)
+                db.log_event(r["run_id"], "rejected",
+                             {"field": r["field_name"], "reviewer": reviewer_id, "via": "senior_override"})
                 st.rerun()
 
 
