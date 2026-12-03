@@ -100,6 +100,40 @@ def create_db():
         )
     """)
 
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS ui_sessions (
+            token      TEXT PRIMARY KEY,
+            user_data  TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+    """)
+
+    conn.commit()
+    conn.close()
+
+
+def save_session(token: str, user_data: dict) -> None:
+    conn = _get_conn()
+    conn.execute(
+        "INSERT OR REPLACE INTO ui_sessions (token, user_data, created_at) VALUES (?,?,?)",
+        (token, json.dumps(user_data), _now_iso())
+    )
+    conn.commit()
+    conn.close()
+
+
+def load_session(token: str) -> dict | None:
+    conn = _get_conn()
+    row = conn.execute(
+        "SELECT user_data FROM ui_sessions WHERE token=?", (token,)
+    ).fetchone()
+    conn.close()
+    return json.loads(row[0]) if row else None
+
+
+def delete_session(token: str) -> None:
+    conn = _get_conn()
+    conn.execute("DELETE FROM ui_sessions WHERE token=?", (token,))
     conn.commit()
     conn.close()
 

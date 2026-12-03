@@ -102,13 +102,20 @@ def profile_lookup(account: dict) -> dict:
     """
     Return the account's own existing DB data as its profile.
     Avoids replacing real imported values with mock placeholders.
+    For the Athens GA BBB pilot, city/state are known for all accounts.
     """
     profile_fields = [
         'business_name', 'address', 'city', 'state', 'zip',
         'phone', 'email', 'website', 'principal_name', 'principal_title',
         'num_employees', 'business_description',
     ]
-    return {f: account[f] for f in profile_fields if account.get(f) is not None}
+    result = {f: account[f] for f in profile_fields if account.get(f) is not None}
+    # Athens GA BBB pilot — all accounts are in Athens, GA
+    if 'city' not in result:
+        result['city'] = 'Athens'
+    if 'state' not in result:
+        result['state'] = 'GA'
+    return result
 
 
 # ── Stage 3: Website discovery ────────────────────────────────────────────────
