@@ -146,8 +146,8 @@ def mock_extract_pass_a(evidence_text: str, existing_fields: dict) -> dict:
             "business_description":{"value": "A local business.", "confidence": 0.85, "evidence_quote": "Generic description"},
         }
 
-    # Strip legal fields — pass A never returns them
-    return {k: v for k, v in base.items() if k not in ("entity_type", "date_established")}
+    # Strip entity_type — it is legal-locked from SOS and must not be overwritten
+    return {k: v for k, v in base.items() if k != "entity_type"}
 
 
 # Alias used by pipeline.py via extractor.extract_pass_a
@@ -166,6 +166,7 @@ _PASS_B_DEFAULTS = {
     "principal_title":      "Owner",
     "num_employees":        "1-10",
     "business_description": "Local business serving the Athens, GA area.",
+    "date_established":     "2010-01-01",
 }
 
 
@@ -173,7 +174,7 @@ def mock_extract_pass_b(sos_data: dict, profile_data: dict, still_needed: list) 
     """Returns remaining fields above threshold for fields in still_needed."""
     result = {}
     for field in still_needed:
-        if field in ("entity_type", "date_established"):
+        if field in ("entity_type",):
             continue
         value = _PASS_B_DEFAULTS.get(field, "N/A")
         result[field] = {

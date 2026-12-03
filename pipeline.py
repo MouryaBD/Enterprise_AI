@@ -56,6 +56,16 @@ def run_pipeline(account_id: str, run_id: str, start_stage: int = 1):
             if sos_result:
                 legal_data = sos_result
                 db.set_legal_locked(run_id)
+                # Seed date_established from SOS into normal field_results
+                # (no longer a legal-locked field — can be overridden by higher-
+                #  confidence website evidence if SOS value is uncertain)
+                if sos_result.get("date_established"):
+                    field_results["date_established"] = {
+                        "value": sos_result["date_established"],
+                        "confidence": 1.0,
+                        "evidence_quote": "SOS registration record",
+                        "source": "sos_stage1",
+                    }
             else:
                 db.log_event(run_id, "stage_skipped", {"stage": 1, "reason": "sos_unavailable"})
 
@@ -129,26 +139,44 @@ def run_pipeline(account_id: str, run_id: str, start_stage: int = 1):
                 evidence_text = ""
             else:
                 import requests
+                import urllib3
                 from bs4 import BeautifulSoup
 
-                pages = ["/", "/about", "/contact", "/team"]
+                # Suppress SSL warnings for sites with certificate issues
+                urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
+                pages = ["/", "/about", "/about-us", "/contact", "/contact-us",
+                         "/team", "/staff", "/location", "/hours", "/services"]
                 evidence_parts = []
+
+                # Build URL variants: try HTTPS first, fall back to HTTP
+                base_https = accepted_url.rstrip("/")
+                base_http = base_https.replace("https://", "http://", 1) if base_https.startswith("https://") else None
+
                 for path in pages:
-                    url = accepted_url.rstrip("/") + path
-                    try:
-                        resp = requests.get(url, timeout=config.CALL_TIMEOUT)
-                        soup = BeautifulSoup(resp.text, "html.parser")
-                        text = soup.get_text(separator=" ", strip=True)
-                        # Truncate to ~4000 tokens (approx 4 chars per token)
-                        text = text[:16000]
-                        evidence_parts.append(text)
-                    except Exception as e:
+                    fetched = False
+                    for base in filter(None, [base_https, base_http]):
+                        url = base + path
+                        try:
+                            resp = requests.get(url, timeout=8, verify=False, allow_redirects=True)
+                            resp.raise_for_status()
+                            soup = BeautifulSoup(resp.text, "html.parser")
+                            text = soup.get_text(separator=" ", strip=True)
+                            # Truncate each page to ~6 000 chars
+                            text = text[:6000]
+                            evidence_parts.append(text)
+                            fetched = True
+                            break
+                        except Exception as e:
+                            last_err = str(e)
+                    if not fetched:
                         db.log_event(run_id, "stage_skipped",
-                                     {"stage": 4, "reason": f"fetch_error: {url}", "error": str(e)})
+                                     {"stage": 4, "reason": f"fetch_error: {accepted_url}{path}",
+                                      "error": last_err[:120]})
 
                 evidence_text = "\n\n".join(evidence_parts)
-                # Total cap
-                evidence_text = evidence_text[:16000]
+                # Total cap ~24 000 chars across all pages
+                evidence_text = evidence_text[:24000]
 
                 # ── Control 1: sanitize scraped content before passing to LLM ──
                 from security import sanitize_web_content

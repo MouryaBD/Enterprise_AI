@@ -37,6 +37,9 @@ def run_log_for(run_id, db):
 def test_approved_run(tmp_path, monkeypatch):
     db = _setup_db(tmp_path, monkeypatch)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    # Keep threshold at 0.80 for this test: phone mock confidence is 0.65,
+    # which should trigger the review-queue path.
+    monkeypatch.setattr("config.CONFIDENCE_THRESHOLD", 0.80)
 
     # Insert account
     db.insert_account("ATH-001", {
@@ -52,7 +55,7 @@ def test_approved_run(tmp_path, monkeypatch):
     importlib.reload(pipeline)
     pipeline.run_pipeline("ATH-001", run_id)
 
-    # State should be awaiting_review (phone confidence=0.65 < 0.80)
+    # State should be awaiting_review (phone confidence=0.65 < threshold 0.80)
     run = db.get_run(run_id)
     assert run["state"] == "awaiting_review", f"Expected awaiting_review, got {run['state']}"
 
